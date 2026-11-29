@@ -2,7 +2,9 @@
   "permissions": {
     "deny": [
       "Read(./_reserved/**)",
-      "Edit(./_reserved/**)"
+      "Edit(./_reserved/**)",
+      "Bash(*_reserved*)",
+      "PowerShell(*_reserved*)"
     ]
   }
 }

@@ -1,6 +1,6 @@
-# Backup files may contain data: never committed.
-# The root .gitignore ignores "Backup*/" (Visual Studio template; case-insensitive on Windows): re-include the
-# folder so that .gitkeep can be committed, then ignore its content again.
+# The root .gitignore (Visual Studio) ignores Backup*/, and git on Windows ignores case: re-admit the folder
+# first, otherwise the .gitkeep below cannot be included.
 !backup/
+# Backup files may contain data: never committed.
 backup/*
 !backup/.gitkeep

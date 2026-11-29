@@ -1,0 +1,156 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+    Development SQL Server for this project, in a container: setup, start, stop, status, remove.
+
+.DESCRIPTION
+    setup   First time (idempotent): generates the sa and app-login passwords, picks the first free port,
+            writes _reserved/sqlserver.env, starts the container, creates the database and the dedicated
+            login, and verifies its rights. Passwords are never printed: they stay in _reserved/, which is
+            ignored by git and must never be read by Claude. The development database is disposable, so
+            storing these passwords in a password manager is optional.
+    start   Starts the container (data kept).
+    stop    Stops the container (data kept).
+    status  Shows the container state and the connection data (never passwords).
+    remove  Deletes container AND data volume. Requires -Force. _reserved/sqlserver.env is kept, so a new
+            setup recreates the same database with the same credentials.
+
+    Run from anywhere: paths are relative to this script (the repository's db/ folder).
+
+.EXAMPLE
+    .\db\sqlserver.ps1 setup
+.EXAMPLE
+    .\db\sqlserver.ps1 remove -Force
+#>
+param(
+    [ValidateSet('setup', 'start', 'stop', 'status', 'remove')]
+    [string]$Action = 'status',
+    [string]$ProjectName,
+    [string]$DatabaseName,
+    [string]$AppLogin,
+    [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path $PSScriptRoot -Parent
+$reserved = Join-Path $repo '_reserved'
+$envFile = Join-Path $reserved 'sqlserver.env'
+$compose = Join-Path $PSScriptRoot 'docker-compose.yml'
+
+function Assert-Docker {
+    docker info *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop is not running: start it and try again.' }
+}
+
+function New-Password {
+    # 24 characters with upper, lower, digit and symbol; no characters that need quoting in env files or SQL.
+    $sets = @('ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!%*-_+.')
+    $all = -join $sets
+    $chars = [System.Collections.Generic.List[char]]::new()
+    foreach ($set in $sets) { $chars.Add($set[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($set.Length)]) }
+    while ($chars.Count -lt 24) { $chars.Add($all[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($all.Length)]) }
+    -join ($chars | Sort-Object { [System.Security.Cryptography.RandomNumberGenerator]::GetInt32([int]::MaxValue) })
+}
+
+function Get-FreePort {
+    $used = @()
+    $used += docker ps -a --format '{{.Ports}}' | Select-String -Pattern '127\.0\.0\.1:(\d+)' -AllMatches |
+        ForEach-Object { $_.Matches } | ForEach-Object { [int]$_.Groups[1].Value }
+    $used += Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort }
+    foreach ($port in 1434..1499) { if ($used -notcontains $port) { return $port } }
+    throw 'No free port between 1434 and 1499.'
+}
+
+function Read-EnvFile {
+    $values = @{}
+    Get-Content $envFile | Where-Object { $_ -match '^\s*([A-Z_]+)=(.*)$' } |
+        ForEach-Object { $values[$Matches[1]] = $Matches[2] }
+    $values
+}
+
+function Invoke-Compose {
+    docker compose -f $compose --env-file $envFile @args
+    if ($LASTEXITCODE -ne 0) { throw "docker compose $args failed." }
+}
+
+function Wait-Healthy([string]$container) {
+    for ($i = 0; $i -lt 60; $i++) {
+        $state = docker inspect -f '{{.State.Health.Status}}' $container 2>$null
+        if ($state -eq 'healthy') { return }
+        Start-Sleep -Seconds 3
+    }
+    throw "Container $container did not become healthy within 3 minutes (docker compose logs)."
+}
+
+function Invoke-ContainerSql([string]$container, [string]$login, [string]$password, [string[]]$arguments,
+                             [string[]]$passEnv = @()) {
+    # Passwords travel in environment variables, never on the command line or on screen.
+    $env:SQLCMDPASSWORD = $password
+    $envArgs = @('-e', 'SQLCMDPASSWORD') + ($passEnv | ForEach-Object { '-e', $_ })
+    try {
+        docker exec @envArgs $container /opt/mssql-tools18/bin/sqlcmd -S localhost -U $login -C -b @arguments
+        if ($LASTEXITCODE -ne 0) { throw "sqlcmd failed for login $login." }
+    }
+    finally { Remove-Item Env:SQLCMDPASSWORD -ErrorAction SilentlyContinue }
+}
+
+if (-not (Test-Path $envFile) -and $Action -ne 'setup') {
+    throw 'Not set up yet: run "sqlserver.ps1 setup" first.'
+}
+
+switch ($Action) {
+    'setup' {
+        Assert-Docker
+        if (-not (Test-Path $envFile)) {
+            if (-not $ProjectName) { $ProjectName = Split-Path $repo -Leaf }
+            $clean = $ProjectName -replace '[^A-Za-z0-9]', ''
+            if (-not $DatabaseName) { $DatabaseName = "${clean}Dev" }
+            if (-not $AppLogin) { $AppLogin = ($ProjectName -replace '[^A-Za-z0-9]', '_') + '_app' }
+            New-Item -ItemType Directory -Force $reserved | Out-Null
+            @(
+                '# Generated by db/sqlserver.ps1 setup. Never committed, never read by Claude.'
+                "MSSQL_SA_PASSWORD=$(New-Password)"
+                "PROJECT_NAME=$ProjectName"
+                "MSSQL_HOST_PORT=$(Get-FreePort)"
+                'MSSQL_PID=Developer'
+                "APP_DATABASE=$DatabaseName"
+                "APP_LOGIN=$AppLogin"
+                "APP_PASSWORD=$(New-Password)"
+            ) | Set-Content -Path $envFile -Encoding utf8NoBOM
+            Write-Host "Created _reserved/sqlserver.env (passwords generated, not shown)."
+        }
+        $cfg = Read-EnvFile
+        Invoke-Compose up -d
+        Wait-Healthy $cfg.PROJECT_NAME
+
+        $env:AppPassword = $cfg.APP_PASSWORD
+        try {
+            Invoke-ContainerSql $cfg.PROJECT_NAME 'sa' $cfg.MSSQL_SA_PASSWORD @(
+                '-i', '/scripts/01-create-app-login.sql',
+                '-v', "DatabaseName=$($cfg.APP_DATABASE)", "AppLogin=$($cfg.APP_LOGIN)") @('AppPassword')
+        }
+        finally { Remove-Item Env:AppPassword -ErrorAction SilentlyContinue }
+
+        $check = Invoke-ContainerSql $cfg.PROJECT_NAME $cfg.APP_LOGIN $cfg.APP_PASSWORD @(
+            '-d', $cfg.APP_DATABASE, '-h', '-1', '-W', '-s', ',',
+            '-Q', "SET NOCOUNT ON; SELECT IS_SRVROLEMEMBER('sysadmin'), IS_ROLEMEMBER('db_owner')")
+        if (($check | Where-Object { $_ -match '\S' } | Select-Object -Last 1).Trim() -ne '0,1') {
+            throw "Unexpected rights for $($cfg.APP_LOGIN): expected sysadmin=0, db_owner=1."
+        }
+        Write-Host "Ready: server 127.0.0.1,$($cfg.MSSQL_HOST_PORT), database $($cfg.APP_DATABASE), login $($cfg.APP_LOGIN) (sysadmin=0, db_owner=1)."
+    }
+    'start' { Assert-Docker; Invoke-Compose up -d; Write-Host 'Started.' }
+    'stop' { Assert-Docker; Invoke-Compose stop; Write-Host 'Stopped (data kept).' }
+    'status' {
+        Assert-Docker
+        $cfg = Read-EnvFile
+        Invoke-Compose ps
+        Write-Host "Server 127.0.0.1,$($cfg.MSSQL_HOST_PORT), database $($cfg.APP_DATABASE), login $($cfg.APP_LOGIN)."
+    }
+    'remove' {
+        if (-not $Force) { throw 'remove deletes the database for good: repeat with -Force.' }
+        Assert-Docker
+        Invoke-Compose down -v
+        Write-Host 'Container and data volume removed. _reserved/sqlserver.env kept.'
+    }
+}

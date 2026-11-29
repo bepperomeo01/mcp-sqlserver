@@ -1,16 +1,21 @@
 # Development SQL Server for this project, in a container: isolated from every other project on the machine.
-# Run from the repository root (secrets live in _reserved/, never committed):
-#   docker compose -f db/docker-compose.yml --env-file _reserved/sqlserver.env up -d
+# Managed with db/sqlserver.ps1 (setup, start, stop, status, remove), which passes _reserved/sqlserver.env
+# (generated secrets, never committed) as --env-file.
 # Derived from the maintainer's template; full guide (Italian) in the maintainer's workbench.
+
+# Compose project name: unique per project. Without it Compose uses the folder name ("db" in every
+# repository), so two projects would be treated as the same one and one would replace the other's container.
+name: ${PROJECT_NAME:?Run db/sqlserver.ps1 setup}
+
 services:
   sqlserver:
     # Pinned version (supply chain): the same image is used by the integration tests (Testcontainers).
     image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
-    container_name: ${PROJECT_NAME:?Set PROJECT_NAME in _reserved/sqlserver.env, unique per project}
+    container_name: ${PROJECT_NAME:?Run db/sqlserver.ps1 setup}
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in _reserved/sqlserver.env}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Run db/sqlserver.ps1 setup}
       MSSQL_PID: ${MSSQL_PID:-Developer}
       MSSQL_COLLATION: SQL_Latin1_General_CP1_CI_AS
     ports:
@@ -35,4 +40,4 @@ services:
 volumes:
   sqlserver-data:
     # Named after PROJECT_NAME, so copies of this folder in different projects never share data.
-    name: ${PROJECT_NAME:?Set PROJECT_NAME in _reserved/sqlserver.env, unique per project}-data
+    name: ${PROJECT_NAME:?Run db/sqlserver.ps1 setup}-data

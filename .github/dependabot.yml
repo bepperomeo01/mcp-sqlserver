@@ -1,0 +1,19 @@
+# Dependency updates (coding rule 26). Pull requests follow the normal flow: CI, review, merge by the maintainer.
+# Cooldown: new versions are proposed only after some days, so compromised releases are usually withdrawn first.
+# GitHub Actions are pinned to commit SHAs (supply chain); Dependabot updates the SHA and the version comment.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

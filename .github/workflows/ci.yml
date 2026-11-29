@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The job name is the required status check in the main ruleset: keep them aligned.
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # Integration tests use Testcontainers: Docker is available on ubuntu-latest.
+      # Windows-only tests are reported as skipped.
+      - name: Test
+        run: dotnet test --no-build --configuration Release
+
+  # Static analysis with Semgrep Community Edition: community rules (OWASP Top 10, C#) plus our own rules
+  # in .semgrep/. Free everywhere, also on private repositories. Required status check in the main ruleset.
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep:1.185.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep
+        run: semgrep scan --config p/owasp-top-ten --config p/csharp --config .semgrep/ --error --metrics=off

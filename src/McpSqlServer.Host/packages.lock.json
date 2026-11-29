@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "mcpsqlserver.core": {
+        "type": "Project"
+      },
+      "mcpsqlserver.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "McpSqlServer.Core": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

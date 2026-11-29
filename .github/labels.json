@@ -1,0 +1,17 @@
+[
+  {
+    "name": "ready for review",
+    "color": "0e8a16",
+    "description": "Bot review comments handled: the pull request can be reviewed"
+  },
+  {
+    "name": "not mergeable",
+    "color": "b60205",
+    "description": "Part of a stack with a mandatory merge order: approve, do not merge"
+  },
+  {
+    "name": "important",
+    "color": "d93f0b",
+    "description": "Review first"
+  }
+]

@@ -1,0 +1,48 @@
+# Our own Semgrep rules: they turn the general coding rules (docs/coding-rules.md) into automatic checks.
+# Add a rule when a review keeps finding the same mistake.
+rules:
+  - id: no-blocking-result
+    languages: [csharp]
+    severity: ERROR
+    message: "Do not block on async code with .Result: use await (coding rule 9)."
+    pattern: $TASK.Result
+    paths:
+      exclude: ["**/*Tests*/**"]
+
+  - id: no-blocking-wait
+    languages: [csharp]
+    severity: ERROR
+    message: "Do not block on async code with .Wait(): use await (coding rule 9)."
+    pattern: $TASK.Wait(...)
+
+  - id: no-empty-catch
+    languages: [csharp]
+    severity: ERROR
+    message: "Never swallow an exception with an empty catch: handle it or let it propagate (coding rule 12)."
+    pattern-either:
+      - pattern: |
+          try { ... } catch { }
+      - pattern: |
+          try { ... } catch ($EX $E) { }
+
+  - id: no-database-call-in-loop
+    languages: [csharp]
+    severity: ERROR
+    message: "No database calls inside loops: load or write the data once, outside the loop (coding rule 8)."
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              foreach (var $X in $Y) { ... }
+          - pattern-inside: |
+              for (...; ...; ...) { ... }
+          - pattern-inside: |
+              while ($COND) { ... }
+      - pattern-either:
+          - pattern: $CMD.ExecuteReader(...)
+          - pattern: $CMD.ExecuteReaderAsync(...)
+          - pattern: $CMD.ExecuteNonQuery(...)
+          - pattern: $CMD.ExecuteNonQueryAsync(...)
+          - pattern: $CMD.ExecuteScalar(...)
+          - pattern: $CMD.ExecuteScalarAsync(...)
+          - pattern: $CTX.SaveChanges(...)
+          - pattern: $CTX.SaveChangesAsync(...)

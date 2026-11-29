@@ -1,0 +1,38 @@
+# Development SQL Server for this project, in a container: isolated from every other project on the machine.
+# Run from the repository root (secrets live in _reserved/, never committed):
+#   docker compose -f db/docker-compose.yml --env-file _reserved/sqlserver.env up -d
+# Derived from the maintainer's template; full guide (Italian) in the maintainer's workbench.
+services:
+  sqlserver:
+    # Pinned version (supply chain): the same image is used by the integration tests (Testcontainers).
+    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+    container_name: ${PROJECT_NAME:?Set PROJECT_NAME in _reserved/sqlserver.env, unique per project}
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in _reserved/sqlserver.env}
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+      MSSQL_COLLATION: SQL_Latin1_General_CP1_CI_AS
+    ports:
+      # Bound to 127.0.0.1 only: not reachable from the network. Connect with "127.0.0.1,<port>", not
+      # "localhost" (on Windows localhost may resolve to IPv6 ::1, where nothing listens).
+      - "127.0.0.1:${MSSQL_HOST_PORT:-1434}:1433"
+    volumes:
+      # Data survives "docker compose down"; only "down -v" deletes it.
+      - sqlserver-data:/var/opt/mssql
+      # Backups: /var/opt/mssql/backup in the container is db/backup on the host (not committed).
+      - ./backup:/var/opt/mssql/backup
+      # Setup scripts, run by hand (the SQL Server image does not run them automatically).
+      - ./init:/scripts:ro
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  sqlserver-data:
+    # Named after PROJECT_NAME, so copies of this folder in different projects never share data.
+    name: ${PROJECT_NAME:?Set PROJECT_NAME in _reserved/sqlserver.env, unique per project}-data

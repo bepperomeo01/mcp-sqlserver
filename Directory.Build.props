@@ -1,0 +1,16 @@
+<Project>
+  <!-- Settings shared by every project in the repository (see docs/coding-rules.md). -->
+  <PropertyGroup>
+    <!-- Coding rule 19: nullable reference types, warnings as errors. -->
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Code style from .editorconfig is checked at build time too. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- .NET analyzers: recommended rules, all security rules. With warnings as errors they break the build. -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+    <!-- Supply chain: lock file of the resolved packages, checked in CI. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

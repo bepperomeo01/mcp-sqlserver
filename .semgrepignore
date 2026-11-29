@@ -1,0 +1,3 @@
+# Excluded from the normal scan: .semgrep/ holds the rules and their test samples, which contain
+# violations on purpose. The samples are checked with `semgrep --test` instead.
+.semgrep/

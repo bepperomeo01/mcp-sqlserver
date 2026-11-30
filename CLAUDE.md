@@ -51,7 +51,8 @@ dotnet test --filter "Category!=Integration"  # pure unit tests only
 
 - `main` is protected: every change goes through a branch and a pull request, with green CI and one approval.
 - Branches and commits only with the maintainer's explicit approval; the maintainer pushes and merges.
-- Commit messages and pull request titles follow Conventional Commits (coding rule 29).
+- Commit messages and pull request titles follow Conventional Commits (coding rule 29); enable the local check
+  once per clone with `git config core.hooksPath .githooks`.
 - Before proposing a commit, run Semgrep locally (Docker image) and fix what it finds: CI is the safety net,
   not the first check.
 - Pull requests start as drafts; mark them ready for review when they are complete.

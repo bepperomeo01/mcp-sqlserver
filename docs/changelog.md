@@ -2,6 +2,16 @@
 
 One entry per pull request, newest first: what changed and why.
 
+## 2026-11-30 — chore: align with workbench templates (coding rules v2) (#3)
+
+- Coding rules version 2: rule 29, Conventional Commits for commit messages and pull request titles. The
+  `pr-title` workflow checks the title (it becomes the commit on `main` with squash and merge) and joins the
+  required checks of the `main` ruleset; the `.githooks/commit-msg` hook checks local commits
+  (`git config core.hooksPath .githooks`, once per clone).
+- Dependabot: `chore(deps)`/`chore(ci)` prefixes, `dependencies`/`nuget`/`github_actions` labels, minor and
+  patch updates grouped into one pull request per ecosystem.
+- Why: a readable history on `main` with a consistent format, checked automatically; less Dependabot noise.
+
 ## 2026-11-29 — Align the repository with the corrected templates (#2)
 
 - Development database managed by `db/sqlserver.ps1` (setup, start, stop, status, remove): it generates the

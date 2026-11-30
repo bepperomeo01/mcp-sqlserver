@@ -30,16 +30,20 @@ It is designed as if it were used for professional work, even when it is not.
 ## Connections and credentials
 
 - **Connection store** in `_reserved/connections.json` (ignored by git): name → server, database, login,
-  password. It is configuration, not a password vault: the source of truth for passwords is the maintainer's
-  password manager.
+  profile, password. It is configuration, not a password vault: the source of truth for passwords is the
+  maintainer's password manager, except for the disposable development database, whose passwords are generated
+  by `db/sqlserver.ps1`.
+- **The profile is declared in the store**, never in `.mcp.json`: the repository files can be edited by Claude,
+  `_reserved/` cannot, so Claude cannot promote itself to the full profile.
 - **The password is encrypted with DPAPI** (bound to the Windows user of that installation): useless if the
   file is copied elsewhere. Server, database and login stay in clear text, so the file is readable at a glance.
 - **Write-only passwords.** Commands run by the maintainer in a terminal:
 
   | Command | Behaviour |
   |---|---|
-  | `connections add <name>` / `edit <name>` | asks for the password interactively, hidden |
-  | `connections list` | names, servers, databases; never the password |
+  | `connections add <name>` / `edit <name>` | asks for the password interactively, hidden (`edit`: empty keeps it) |
+  | `connections add <name> --from-db-setup` | the development database of the repository: takes server, database, login and password from `_reserved/sqlserver.env`, nothing to type or copy |
+  | `connections list` | names, servers, databases, profiles; never the login or the password |
   | `connections test <name>` | only "ok" or "error" |
   | `connections remove <name>` | removes a connection |
 

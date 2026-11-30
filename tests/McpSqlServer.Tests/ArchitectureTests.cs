@@ -9,6 +9,7 @@ public class ArchitectureTests
     [InlineData("McpSqlServer.Host")]
     [InlineData("McpSqlServer.Infrastructure")]
     [InlineData("Microsoft.Data.SqlClient")]
+    [InlineData("System.Security.Cryptography.ProtectedData")]
     public void CoreDoesNotReference(string forbiddenAssembly)
     {
         var core = Assembly.Load(new AssemblyName("McpSqlServer.Core"));

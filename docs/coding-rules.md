@@ -1,6 +1,6 @@
 # Coding rules
 
-**Version 1 — 2026-11-28**
+**Version 2 — 2026-11-30**
 
 General rules shared by all repositories. This file is **identical in every repository** and is never edited
 here: the original lives in the maintainer's workbench, and updates arrive through a pull request.
@@ -76,3 +76,7 @@ Project-specific rules (architecture, where things go) are in this repository's 
 
 27. One pull request, one topic: no unrelated changes.
 28. `docs/` and the changelog are updated **in the same pull request** as the code they describe.
+29. **Conventional Commits** for commit messages and pull request titles:
+    `<type>[(scope)][!]: <description>`, with type `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `style`,
+    `ci`, `perf`, `build` or `revert`. With squash and merge the pull request title becomes the commit on `main`,
+    so CI checks the title (workflow `pr-title`); the `commit-msg` hook checks local commits.
